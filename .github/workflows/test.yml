@@ -53,3 +53,11 @@ jobs:
 
       - name: Build and run unit tests
         run: make test
+
+      - name: Check generated third-party notices
+        run: python3 scripts/generate-third-party-notices.py --checkouts .test-build.noindex/SourcePackages/checkouts --check
+
+      - name: Check generated icons
+        run: |
+          swift scripts/generate-app-icon.swift
+          git diff --exit-code -- VoiceInk/Assets.xcassets/AppIcon.appiconset VoiceInk/Assets.xcassets/menuBarIcon.imageset release/dmg/volume-icon.icns

@@ -44,7 +44,7 @@ pins = {p["identity"]: p["state"] for p in resolved["pins"]}
 
 def ver(identity):
     s = pins[identity]
-    return s.get("version") or (s.get("branch", "") + " @ " + s["revision"][:12])
+    return s.get("version") or (f"{s['branch']} @ {s['revision'][:12]}" if s.get("branch") else f"revision {s['revision'][:12]}")
 
 
 def read(path):
