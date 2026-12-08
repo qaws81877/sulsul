@@ -53,3 +53,6 @@ jobs:
 
       - name: Build and run unit tests
         run: make test
+
+      - name: Check generated third-party notices
+        run: python3 scripts/generate-third-party-notices.py --checkouts .test-build.noindex/SourcePackages/checkouts --check
