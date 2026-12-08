@@ -54,9 +54,9 @@ def read(path):
 components = [
   ("whisper.cpp / ggml (whisper.framework)", "built from a local whisper.cpp checkout", "https://github.com/ggml-org/whisper.cpp", "MIT",
    "bundled framework", [("LICENSE", LIC + "/whisper.cpp.LICENSE")]),
-  ("transcribe.cpp via Transcribe-cpp-swift (CTranscribe.framework)", ver("transcribe-cpp-swift"), "https://github.com/handy-computer/transcribe.cpp", "MIT",
-   "bundled framework", [("LICENSE", C + "/Transcribe-cpp-swift/LICENSE"),
-                          ("THIRD-PARTY-LICENSES.md (ggml, miniz statically linked into the native artifact)", C + "/Transcribe-cpp-swift/THIRD-PARTY-LICENSES.md")]),
+  ("transcribe.cpp via Transcribe-cpp-swift (CTranscribe.framework)", "v0.6.0, vendored in Packages/Transcribe-cpp-swift", "https://github.com/handy-computer/transcribe.cpp", "MIT",
+   "bundled framework", [("LICENSE", REPO + "/Packages/Transcribe-cpp-swift/LICENSE"),
+                          ("THIRD-PARTY-LICENSES.md (ggml, miniz statically linked into the native artifact)", REPO + "/Packages/Transcribe-cpp-swift/THIRD-PARTY-LICENSES.md")]),
   ("LLMkit", ver("llmkit"), "https://github.com/Beingpax/LLMkit", "MIT", "linked into the app", [("LICENSE", C + "/LLMkit/LICENSE")]),
   ("FluidAudio", ver("fluidaudio"), "https://github.com/FluidInference/FluidAudio", "Apache-2.0", "linked into the app (plus its resource bundle)",
    [("LICENSE", C + "/FluidAudio/LICENSE")] + [(f"ThirdPartyLicenses/{os.path.basename(p)}", p) for p in sorted(glob.glob(C + "/FluidAudio/ThirdPartyLicenses/*"))]),
@@ -152,6 +152,8 @@ of this distribution. Their licenses, as published on the model pages, are:
     OpenMDW-1.1 (https://openmdw.ai/license/1-1/). Attribution to NVIDIA and the
     OpenMDW-1.1 notice must be retained when redistributing.
   - Cohere Transcribe (handy-computer/cohere-transcribe-03-2026-gguf) ... Apache-2.0
+  - Cohere Transcribe 2 and 2 Nano (handy-computer/cohere-transcribe-2.0-gguf,
+    handy-computer/cohere-transcribe-2.0-nano-gguf) ... Apache-2.0
   - SenseVoice Small (FunAudioLLM, Alibaba) ... FunASR Model Open Source License
     Agreement: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
 """)

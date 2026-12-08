@@ -134,7 +134,7 @@ final class OfflineTranscribeCppService: TranscriptionService, @unchecked Sendab
         retainModel(nativeModel, named: model.name)
         defer { releaseModel(named: model.name) }
 
-        let limits = [nativeModel.capabilities.maxAudioMs, try nativeModel.session().limits.effectiveMaxAudioMs]
+        let limits = [try nativeModel.capabilities.maxAudioMs, try nativeModel.session().limits.effectiveMaxAudioMs]
             .filter { $0 > 0 }
         return limits.min()
     }

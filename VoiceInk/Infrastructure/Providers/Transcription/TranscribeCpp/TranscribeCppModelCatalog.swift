@@ -73,6 +73,28 @@ enum TranscribeCppModelCatalog {
         enablesInverseTextNormalization: false
     )
 
+    static let cohereTranscribe2 = TranscribeCppModelArtifact(
+        modelName: "cohere-transcribe-2.0",
+        fileName: "cohere-transcribe-2.0-Q4_K_M.gguf",
+        repository: "handy-computer/cohere-transcribe-2.0-gguf",
+        repositoryRevision: "c5ee570b152bafdede71a08da15a10526d889209",
+        expectedFileSize: 1_404_711_296,
+        expectedSHA256: "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
+        architectureHint: "cohere_v2",
+        enablesInverseTextNormalization: false
+    )
+
+    static let cohereTranscribe2Nano = TranscribeCppModelArtifact(
+        modelName: "cohere-transcribe-2.0-nano",
+        fileName: "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        repository: "handy-computer/cohere-transcribe-2.0-nano-gguf",
+        repositoryRevision: "e964315c3683c5c767418452ccce0819f455ac11",
+        expectedFileSize: 527_797_280,
+        expectedSHA256: "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+        architectureHint: "cohere_v2",
+        enablesInverseTextNormalization: false
+    )
+
     static let senseVoiceSmall = TranscribeCppModelArtifact(
         modelName: "sensevoice-small",
         fileName: "SenseVoiceSmall-Q8_0.gguf",
@@ -86,6 +108,8 @@ enum TranscribeCppModelCatalog {
 
     private static let artifactsByModelName = [
         cohereTranscribe.modelName: cohereTranscribe,
+        cohereTranscribe2.modelName: cohereTranscribe2,
+        cohereTranscribe2Nano.modelName: cohereTranscribe2Nano,
         senseVoiceSmall.modelName: senseVoiceSmall,
     ]
 
