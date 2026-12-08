@@ -113,6 +113,28 @@ enum TranscriptionModelRegistry {
                 supportedLanguages: LanguageDictionary.cohereTranscribe
             ),
             TranscribeCppModel(
+                name: "cohere-transcribe-2.0",
+                displayName: "Cohere Transcribe 2",
+                description: "Cohere's most accurate multilingual model, running privately on your Mac",
+                size: "1.40 GB",
+                speed: 0.85,
+                accuracy: 0.96,
+                ramUsage: 2.0,
+                publisher: "Cohere",
+                supportedLanguages: LanguageDictionary.cohereTranscribe
+            ),
+            TranscribeCppModel(
+                name: "cohere-transcribe-2.0-nano",
+                displayName: "Cohere Transcribe 2 Nano",
+                description: "Small, fast multilingual transcription that runs privately on your Mac",
+                size: "528 MB",
+                speed: 0.97,
+                accuracy: 0.92,
+                ramUsage: 0.8,
+                publisher: "Cohere",
+                supportedLanguages: LanguageDictionary.cohereTranscribe
+            ),
+            TranscribeCppModel(
                 name: "sensevoice-small",
                 displayName: "SenseVoice Small",
                 description: "Fast CJK and English transcription that runs privately on your Mac",

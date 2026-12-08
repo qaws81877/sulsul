@@ -289,7 +289,7 @@
 				E1342C1D2EB4844800CED8A2 /* XCRemoteSwiftPackageReference "swift-atomics" */,
 				E1F511022FA3B47000F00001 /* XCRemoteSwiftPackageReference "SelectedTextKit" */,
 				E13461EB2FD1CCCD005B6A81 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
-				E1C0A0002FA8000000000001 /* XCRemoteSwiftPackageReference "Transcribe-cpp-swift" */,
+				E1C0A0002FA8000000000001 /* XCLocalSwiftPackageReference "Packages/Transcribe-cpp-swift" */,
 				E1AF66993031B7AA006D50FA /* XCRemoteSwiftPackageReference "FluidAudio" */,
 				E1701E73305E77220098872B /* XCRemoteSwiftPackageReference "LLMkit" */,
 			);
@@ -675,6 +675,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		E1C0A0002FA8000000000001 /* XCLocalSwiftPackageReference "Packages/Transcribe-cpp-swift" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Packages/Transcribe-cpp-swift";
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		E1342C1D2EB4844800CED8A2 /* XCRemoteSwiftPackageReference "swift-atomics" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -714,14 +721,6 @@
 			requirement = {
 				kind = revision;
 				revision = 762baf6733ca0f0dbeb1ce335363fc75066bd2c9;
-			};
-		};
-		E1C0A0002FA8000000000001 /* XCRemoteSwiftPackageReference "Transcribe-cpp-swift" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Beingpax/Transcribe-cpp-swift.git";
-			requirement = {
-				kind = exactVersion;
-				version = "0.2.0-dev.856d7c1";
 			};
 		};
 		E1D7EF972E35E16C00640029 /* XCRemoteSwiftPackageReference "mediaremote-adapter" */ = {
@@ -778,7 +777,7 @@
 		};
 		E1C0A0012FA8000000000001 /* TranscribeCpp */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E1C0A0002FA8000000000001 /* XCRemoteSwiftPackageReference "Transcribe-cpp-swift" */;
+			package = E1C0A0002FA8000000000001 /* XCLocalSwiftPackageReference "Packages/Transcribe-cpp-swift" */;
 			productName = TranscribeCpp;
 		};
 		E1D7EF982E35E16C00640029 /* MediaRemoteAdapter */ = {
