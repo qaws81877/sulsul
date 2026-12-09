@@ -148,6 +148,19 @@ final class LatinSpellingCorrectionTests: XCTestCase {
     }
 
     @MainActor
+    func testReplacementTextIsInsertedLiterally() throws {
+        let context = try makeDictionaryContext()
+        context.insert(WordReplacement(originalText: "five bucks", replacementText: "$5"))
+        context.insert(WordReplacement(originalText: "my docs", replacementText: #"C:\Users\me\Docs"#))
+        try context.save()
+
+        XCTAssertEqual(
+            WordReplacementService.shared.applyReplacements(to: "the price is five bucks, open my docs", using: context),
+            #"the price is $5, open C:\Users\me\Docs"#
+        )
+    }
+
+    @MainActor
     func testTranscriptStepWithoutDictionaryLeavesTextUnchanged() throws {
         let context = try makeDictionaryContext()
         XCTAssertEqual(TranscriptDictionaryStep.apply(to: "Cluade 테스트", using: context), "Cluade 테스트")
