@@ -136,7 +136,7 @@ final class TranscriptionAutoCleanupService {
 }
 
 @ModelActor
-private actor TranscriptionCleanupWorker {
+actor TranscriptionCleanupWorker {
     func sweepOldTranscriptions(before cutoffDate: Date) throws -> Int {
         let descriptor = FetchDescriptor<Transcription>(
             predicate: #Predicate<Transcription> { transcription in
@@ -161,7 +161,11 @@ private actor TranscriptionCleanupWorker {
         return transcriptions.count
     }
 
+    /// Deletes nothing unless every store is on disk. The in-memory fallback store has no
+    /// transcriptions, so every recording would look like an orphan.
     func cleanupOrphanAudioFiles(in recordingsDirectory: URL) throws -> Int {
+        guard modelContainer.configurations.allSatisfy({ !$0.isStoredInMemoryOnly }) else { return 0 }
+
         var descriptor = FetchDescriptor<Transcription>()
         descriptor.propertiesToFetch = [\.audioFileURL]
 
