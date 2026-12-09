@@ -168,11 +168,13 @@ final class TranscriptionDelivery {
         sendAfterPaste: Bool,
         actions: Actions
     ) async {
-        let textToPaste = deliverableText(from: text)
-        let appendSpace = UserDefaults.standard.bool(forKey: "AppendTrailingSpace")
-        let pastedText = textToPaste + (appendSpace ? " " : "")
+        let pastedText = Self.pastedText(
+            for: deliverableText(from: text),
+            appendTrailingSpace: UserDefaults.standard.bool(forKey: "AppendTrailingSpace")
+        )
         SoundManager.shared.playStopSound()
         await actions.dismiss()
+        guard let pastedText else { return }
 
         let submitPlan = PasteSubmitPlan.resolve(
             modeSubmitKey: output.submitKey,
@@ -203,6 +205,12 @@ final class TranscriptionDelivery {
                 CursorPaster.performSendKey(finishAndSendKey)
             }
         }
+    }
+
+    /// Nil for blank text: a silent recording pastes nothing and sends no submit key.
+    nonisolated static func pastedText(for text: String, appendTrailingSpace: Bool) -> String? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text + (appendTrailingSpace ? " " : "")
     }
 
     private func deliverableText(from text: String) -> String {
