@@ -145,4 +145,28 @@ final class RepoInvariantTests: XCTestCase {
         // New keys carry en (source), de, fr, zh-Hans and ko. Lower this ceiling when you complete one.
         XCTAssertLessThanOrEqual(incomplete.count, 18, incomplete.keys.sorted().joined(separator: ", "))
     }
+
+    func testLiteralTextAndButtonKeysHaveKorean() throws {
+        let catalog = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(text("VoiceInk/Localizable.xcstrings").utf8)) as? [String: Any]
+        )
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
+        let regex = try NSRegularExpression(pattern: #"\b(?:Text|Button)\("((?:[^"\\]|\\.)*)""#)
+        var missing: [String] = []
+        for file in swiftFiles(under: "VoiceInk") {
+            let source = file.text as NSString
+            for match in regex.matches(in: file.text, range: NSRange(location: 0, length: source.length)) {
+                let literal = source.substring(with: match.range(at: 1))
+                guard !literal.contains("\\("), !literal.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+                let key = literal
+                    .replacingOccurrences(of: #"\""#, with: "\"")
+                    .replacingOccurrences(of: #"\n"#, with: "\n")
+                    .replacingOccurrences(of: #"\\"#, with: "\\")
+                if (strings[key]?["localizations"] as? [String: Any])?["ko"] == nil {
+                    missing.append("\(file.path): \(key)")
+                }
+            }
+        }
+        XCTAssertEqual(missing, [])
+    }
 }
