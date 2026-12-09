@@ -245,6 +245,21 @@ enum KoreanCleanupPolicy {
         return standardRoute(keys: keys, selectedProvider: selectedProvider)
     }
 
+    /// The route `KoreanCleanupClient.clean` takes for this configuration, from the same provider,
+    /// model and prompt `AIEnhancementService` passes to it. `isConfigured` uses this, so a mode the
+    /// client can run is never skipped as unconfigured.
+    static func route(
+        keys: KoreanCleanupKeys,
+        configuration: EnhancementRuntimeConfiguration
+    ) -> KoreanCleanupRoute {
+        route(
+            keys: keys,
+            selectedProvider: configuration.mode?.selectedAIProvider ?? configuration.provider?.rawValue,
+            selectedModel: configuration.mode?.selectedAIModel ?? configuration.modelName,
+            promptId: configuration.prompt?.id
+        )
+    }
+
     /// The provider/model pair the app itself installed for cleanup. A different model is a user choice.
     static func isOrganizeStockSelection(providerName: String?, modelName: String?) -> Bool {
         if isDefaultCleanupSelection(providerName: providerName, modelName: modelName) {

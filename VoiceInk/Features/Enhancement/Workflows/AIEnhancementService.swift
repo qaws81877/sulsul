@@ -91,10 +91,7 @@ class AIEnhancementService: ObservableObject {
                 openAI: APIKeyManager.shared.getAPIKey(forProvider: AIProvider.openAI.rawValue),
                 anthropic: APIKeyManager.shared.getAPIKey(forProvider: AIProvider.anthropic.rawValue)
             )
-            return KoreanCleanupPolicy.route(
-                keys: credentials.keys,
-                selectedProvider: configuration.mode?.selectedAIProvider ?? configuration.provider?.rawValue
-            ) != .pasteTranscript
+            return KoreanCleanupPolicy.route(keys: credentials.keys, configuration: configuration) != .pasteTranscript
         }
 
         guard let provider = configuration.provider else { return false }
