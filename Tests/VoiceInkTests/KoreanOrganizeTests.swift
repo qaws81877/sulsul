@@ -267,6 +267,34 @@ final class KoreanOrganizeTests: XCTestCase {
         )
     }
 
+    /// Adoption installs Anthropic + Sonnet for Organize whichever key exists. With only an OpenAI key
+    /// the client falls back to Luna, so the configuration must count as runnable.
+    func testOpenAIOnlyKeyStillRunsUntouchedOrganize() {
+        let untouchedOrganize = configuration(
+            promptId: PromptTemplates.organizePromptId,
+            provider: AIProvider.anthropic.rawValue,
+            model: KoreanOrganizeModels.anthropic
+        )
+        XCTAssertEqual(
+            KoreanCleanupPolicy.route(
+                keys: KoreanCleanupKeys(openAI: true, anthropic: false),
+                configuration: untouchedOrganize
+            ),
+            .openAIThenAnthropic
+        )
+        XCTAssertEqual(
+            KoreanCleanupPolicy.route(
+                keys: KoreanCleanupKeys(openAI: true, anthropic: false),
+                configuration: configuration(
+                    promptId: PromptTemplates.organizePromptId,
+                    provider: AIProvider.anthropic.rawValue,
+                    model: "claude-sonnet-5"
+                )
+            ),
+            .pasteTranscript
+        )
+    }
+
     func testCustomOrganizeModelKeepsTheOldProviderOrder() {
         XCTAssertEqual(
             KoreanCleanupPolicy.route(
