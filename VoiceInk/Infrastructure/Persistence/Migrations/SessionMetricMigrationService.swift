@@ -42,7 +42,7 @@ final class SessionMetricMigrationService {
                 let transcriptions = try backgroundContext.fetch(descriptor)
 
                 for transcription in transcriptions {
-                    guard !existingIds.contains(transcription.id) else { continue }
+                    guard !existingIds.contains(transcription.id), Self.isDictation(transcription) else { continue }
 
                     let metric = Self.makeSessionMetric(from: transcription)
                     backgroundContext.insert(metric)
@@ -209,6 +209,16 @@ final class SessionMetricMigrationService {
         }
 
         return transcription.text
+    }
+
+    /// Imported files, re-transcriptions and typed chats aren't dictations.
+    nonisolated private static func isDictation(_ transcription: Transcription) -> Bool {
+        if let fileName = transcription.audioFileURL.flatMap(URL.init(string:))?.lastPathComponent,
+            fileName.hasPrefix("transcribed_") || fileName.hasPrefix("retranscribed_")
+        {
+            return false
+        }
+        return transcription.audioFileURL != nil || transcription.duration > 0
     }
 
     nonisolated private static func positiveDuration(_ duration: TimeInterval?) -> TimeInterval? {
