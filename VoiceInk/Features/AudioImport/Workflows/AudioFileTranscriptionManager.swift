@@ -228,7 +228,8 @@ class AudioTranscriptionManager: ObservableObject {
                         aiRequestSystemMessage: enhancementResult.systemMessage,
                         aiRequestUserMessage: enhancementResult.userMessage,
                         modeName: modeMetadata.name,
-                        modeEmoji: modeMetadata.emoji
+                        modeEmoji: modeMetadata.emoji,
+                        transcriptionStatus: .completed
                     )
                 } catch {
                     let failureMessage = EnhancementFailureFormatter.message(for: error)
@@ -243,7 +244,8 @@ class AudioTranscriptionManager: ObservableObject {
                         promptName: enhancementConfiguration.prompt?.title,
                         transcriptionDuration: transcriptionDuration,
                         modeName: modeMetadata.name,
-                        modeEmoji: modeMetadata.emoji
+                        modeEmoji: modeMetadata.emoji,
+                        transcriptionStatus: .completed
                     )
                 }
             } else {
@@ -255,7 +257,8 @@ class AudioTranscriptionManager: ObservableObject {
                     promptName: nil,
                     transcriptionDuration: transcriptionDuration,
                     modeName: modeMetadata.name,
-                    modeEmoji: modeMetadata.emoji
+                    modeEmoji: modeMetadata.emoji,
+                    transcriptionStatus: .completed
                 )
             }
 
