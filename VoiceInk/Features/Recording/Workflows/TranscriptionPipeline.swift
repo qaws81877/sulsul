@@ -100,6 +100,10 @@ class TranscriptionPipeline {
         }
 
         do {
+            if !assistant.isFollowUp, let configuration = enhancementConfiguration() {
+                enhancementService?.prewarmCleanupConnection(for: configuration)
+            }
+            DictationLatency.mark("transcriptionStart")
             let transcriptionStart = Date()
             var text: String
             if let session {
@@ -113,6 +117,7 @@ class TranscriptionPipeline {
             }
             text = TranscriptionOutputFilter.filter(text)
             let transcriptionDuration = Date().timeIntervalSince(transcriptionStart)
+            DictationLatency.mark("transcriptionDone")
 
             if shouldCancel() {
                 await finishCanceledTranscription()
@@ -274,6 +279,7 @@ class TranscriptionPipeline {
             return
         }
 
+        DictationLatency.mark("deliveryStart")
         await delivery.deliver(
             TranscriptionDelivery.Request(
                 transcription: transcription,

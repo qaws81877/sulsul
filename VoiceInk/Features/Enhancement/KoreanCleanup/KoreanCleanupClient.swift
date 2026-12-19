@@ -193,40 +193,30 @@ enum KoreanCleanupClient {
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.httpBody = body
+        request.timeoutInterval = budget.anthropicOverall
 
         let flag = FirstTokenFlag()
-        let session = makeSession(timeout: budget.anthropicOverall)
         let clock = ContinuousClock()
         let started = clock.now
 
-        let result = await withTaskGroup(of: Void.self) { group in
-            group.addTask {
-                try? await Task.sleep(for: .seconds(budget.openAIFirstToken))
-                if !flag.isMarked {
-                    session.invalidateAndCancel()
-                }
-            }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(budget.openAIOverall))
-                session.invalidateAndCancel()
-            }
-
-            let streamed = await readStream(
+        return await withDeadlines(
+            firstToken: budget.openAIFirstToken,
+            overall: budget.openAIOverall,
+            flag: flag
+        ) { [request] in
+            await readStream(
                 session: session,
                 request: request,
                 clock: clock,
                 started: started,
                 flag: flag,
+                label: "openai/\(models.openAI)",
                 overallLimit: budget.openAIOverall,
                 firstTokenLimit: budget.openAIFirstToken,
                 enforcesFirstTokenDeadline: true,
                 parse: KoreanCleanupStreamParser.openAIEvent(fromLine:)
             )
-            group.cancelAll()
-            return streamed
         }
-        session.invalidateAndCancel()
-        return result
     }
 
     private static func completeAnthropic(
@@ -259,33 +249,86 @@ enum KoreanCleanupClient {
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue(KoreanCleanupModels.anthropicVersion, forHTTPHeaderField: "anthropic-version")
         request.httpBody = body
+        request.timeoutInterval = budget.anthropicOverall
 
-        let session = makeSession(timeout: budget.anthropicOverall)
         let clock = ContinuousClock()
         let started = clock.now
         let flag = FirstTokenFlag()
 
-        let result = await withTaskGroup(of: Void.self) { group in
-            group.addTask {
-                try? await Task.sleep(for: .seconds(budget.anthropicOverall))
-                session.invalidateAndCancel()
-            }
-            let streamed = await readStream(
+        return await withDeadlines(firstToken: nil, overall: budget.anthropicOverall, flag: flag) { [request] in
+            await readStream(
                 session: session,
                 request: request,
                 clock: clock,
                 started: started,
                 flag: flag,
+                label: "anthropic/\(models.anthropic) effort=\(models.anthropicEffort.map { String(describing: $0) } ?? "none")",
                 overallLimit: budget.anthropicOverall,
                 firstTokenLimit: budget.anthropicOverall,
                 enforcesFirstTokenDeadline: false,
                 parse: KoreanCleanupStreamParser.anthropicEvent(fromLine:)
             )
-            group.cancelAll()
-            return streamed
         }
-        session.invalidateAndCancel()
-        return result
+    }
+
+    /// Runs one request in its own task, so a deadline cancels that request and not the shared
+    /// session. Cancelling the caller cancels the request too.
+    private static func withDeadlines(
+        firstToken: TimeInterval?,
+        overall: TimeInterval,
+        flag: FirstTokenFlag,
+        read: @escaping @Sendable () async -> Result<String, KoreanCleanupFallbackReason>
+    ) async -> Result<String, KoreanCleanupFallbackReason> {
+        let reader = Task { await read() }
+        return await withTaskCancellationHandler {
+            await withTaskGroup(of: Void.self) { group in
+                if let firstToken {
+                    group.addTask {
+                        try? await Task.sleep(for: .seconds(firstToken))
+                        if !flag.isMarked {
+                            reader.cancel()
+                        }
+                    }
+                }
+                group.addTask {
+                    try? await Task.sleep(for: .seconds(overall))
+                    reader.cancel()
+                }
+                let result = await reader.value
+                group.cancelAll()
+                return result
+            }
+        } onCancel: {
+            reader.cancel()
+        }
+    }
+
+    /// Opens a connection to the provider the cleanup will call first, so the cleanup request does
+    /// not wait for DNS, TCP and TLS. The request carries no transcript and no key.
+    static func prewarm(
+        credentials: KoreanCleanupCredentials,
+        selectedProvider: String?,
+        selectedModel: String?,
+        promptId: UUID?
+    ) {
+        let baseURL: String
+        switch KoreanCleanupPolicy.route(
+            keys: credentials.keys,
+            selectedProvider: selectedProvider,
+            selectedModel: selectedModel,
+            promptId: promptId
+        ) {
+        case .pasteTranscript:
+            return
+        case .anthropicOnly, .anthropicThenOpenAI:
+            baseURL = AIProvider.anthropic.baseURL
+        case .openAIThenAnthropic:
+            baseURL = AIProvider.openAI.baseURL
+        }
+        guard let url = URL(string: baseURL) else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        session.dataTask(with: request).resume()
     }
 
     private static func readStream(
@@ -294,20 +337,85 @@ enum KoreanCleanupClient {
         clock: ContinuousClock,
         started: ContinuousClock.Instant,
         flag: FirstTokenFlag,
+        label: String,
         overallLimit: TimeInterval,
         firstTokenLimit: TimeInterval,
         enforcesFirstTokenDeadline: Bool,
         parse: (String) -> KoreanCleanupStreamEvent
     ) async -> Result<String, KoreanCleanupFallbackReason> {
+        var headersElapsed: TimeInterval?
+        var firstTokenElapsed: TimeInterval?
+        var outputChars = 0
+        let result = await readStreamBody(
+            session: session,
+            request: request,
+            clock: clock,
+            started: started,
+            flag: flag,
+            metricsDelegate: CleanupNetworkMetricsLogger(label: label),
+            overallLimit: overallLimit,
+            firstTokenLimit: firstTokenLimit,
+            enforcesFirstTokenDeadline: enforcesFirstTokenDeadline,
+            parse: parse,
+            headersElapsed: &headersElapsed,
+            firstTokenElapsed: &firstTokenElapsed,
+            outputChars: &outputChars
+        )
+        let outcome: String
+        switch result {
+        case .success: outcome = "success"
+        case .failure(let reason): outcome = String(describing: reason)
+        }
+        logger.notice(
+            "Cleanup call label=\(label, privacy: .public) outcome=\(outcome, privacy: .public) headersMs=\(milliseconds(headersElapsed), privacy: .public) firstTokenMs=\(milliseconds(firstTokenElapsed), privacy: .public) completionMs=\(milliseconds(seconds(from: started.duration(to: clock.now))), privacy: .public) outputChars=\(outputChars, privacy: .public)"
+        )
+        return result
+    }
+
+    private static func milliseconds(_ interval: TimeInterval?) -> Int {
+        interval.map { Int(($0 * 1000).rounded()) } ?? -1
+    }
+
+    private static func readStreamBody(
+        session: URLSession,
+        request: URLRequest,
+        clock: ContinuousClock,
+        started: ContinuousClock.Instant,
+        flag: FirstTokenFlag,
+        metricsDelegate: URLSessionTaskDelegate,
+        overallLimit: TimeInterval,
+        firstTokenLimit: TimeInterval,
+        enforcesFirstTokenDeadline: Bool,
+        parse: (String) -> KoreanCleanupStreamEvent,
+        headersElapsed: inout TimeInterval?,
+        firstTokenElapsed: inout TimeInterval?,
+        outputChars: inout Int
+    ) async -> Result<String, KoreanCleanupFallbackReason> {
         do {
-            let (bytes, response) = try await session.bytes(for: request)
+            let (bytes, response) = try await session.bytes(for: request, delegate: metricsDelegate)
+            headersElapsed = seconds(from: started.duration(to: clock.now))
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                var body = ""
+                for try await line in bytes.lines {
+                    body += line
+                    if body.count > 2000 { break }
+                }
+                let error = (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])?["error"]
+                    as? [String: Any]
+                let errorType = error?["type"] as? String ?? error?["code"] as? String ?? "unknown"
+                let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+                // Auth errors can echo part of the key, so only their type is logged.
+                let errorMessage =
+                    [401, 403].contains(status) ? "" : String((error?["message"] as? String ?? "").prefix(200))
+                logger.error(
+                    "Cleanup HTTP failure status=\(status, privacy: .public) type=\(errorType, privacy: .public) message=\(errorMessage, privacy: .public)"
+                )
                 return .failure(.requestFailed)
             }
 
             var text = ""
             var sawToken = false
-            var firstTokenElapsed: TimeInterval?
+            defer { outputChars = text.count }
             for try await line in bytes.lines {
                 let elapsed = seconds(from: started.duration(to: clock.now))
                 if elapsed > overallLimit {
@@ -396,13 +504,12 @@ enum KoreanCleanupClient {
         }
     }
 
-    private static func makeSession(timeout: TimeInterval) -> URLSession {
+    /// Shared by every cleanup call, so a connection opened by `prewarm` or an earlier call is reused.
+    private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = timeout
-        configuration.timeoutIntervalForResource = timeout
         configuration.waitsForConnectivity = false
         return URLSession(configuration: configuration)
-    }
+    }()
 
     private static func seconds(from duration: Duration) -> TimeInterval {
         let components = duration.components
@@ -424,5 +531,27 @@ private final class FirstTokenFlag: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return marked
+    }
+}
+
+/// Logs where the connection time of one cleanup call went, so a fresh DNS/TCP/TLS setup
+/// can be told apart from model latency.
+private final class CleanupNetworkMetricsLogger: NSObject, URLSessionTaskDelegate {
+    private static let logger = Logger(subsystem: AppIdentity.loggerSubsystem, category: "KoreanCleanup")
+    private let label: String
+
+    init(label: String) {
+        self.label = label
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        guard let transaction = metrics.transactionMetrics.last else { return }
+        func ms(_ start: Date?, _ end: Date?) -> Int {
+            guard let start, let end else { return -1 }
+            return Int((end.timeIntervalSince(start) * 1000).rounded())
+        }
+        Self.logger.notice(
+            "Cleanup network label=\(self.label, privacy: .public) reused=\(transaction.isReusedConnection, privacy: .public) dnsMs=\(ms(transaction.domainLookupStartDate, transaction.domainLookupEndDate), privacy: .public) connectMs=\(ms(transaction.connectStartDate, transaction.connectEndDate), privacy: .public) tlsMs=\(ms(transaction.secureConnectionStartDate, transaction.secureConnectionEndDate), privacy: .public) requestToResponseMs=\(ms(transaction.requestStartDate, transaction.responseStartDate), privacy: .public) protocol=\(transaction.networkProtocolName ?? "unknown", privacy: .public)"
+        )
     }
 }

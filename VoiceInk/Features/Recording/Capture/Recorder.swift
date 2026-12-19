@@ -109,6 +109,7 @@ class Recorder: NSObject, ObservableObject {
     }
 
     func stopRecording() async {
+        DictationLatency.mark("stopRequested")
         let playbackSessionID = self.playbackSessionID
         isMicrophoneOpen = false
         audioMuteTask?.cancel()
@@ -124,6 +125,7 @@ class Recorder: NSObject, ObservableObject {
                 continuation.resume()
             }
         }
+        DictationLatency.mark("recorderStopped")
         guard self.playbackSessionID == playbackSessionID else { return }
         onAudioChunk = nil
 

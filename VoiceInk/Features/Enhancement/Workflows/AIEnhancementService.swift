@@ -110,6 +110,22 @@ class AIEnhancementService: ObservableObject {
         return APIKeyManager.shared.hasAPIKey(forProvider: provider.rawValue)
     }
 
+    /// Opens the Korean cleanup provider's connection while the recording is still being transcribed.
+    func prewarmCleanupConnection(for configuration: EnhancementRuntimeConfiguration) {
+        guard configuration.isEnabled, KoreanCleanupPolicy.usesDefaultPipeline(configuration),
+            let prompt = configuration.prompt
+        else { return }
+        KoreanCleanupClient.prewarm(
+            credentials: KoreanCleanupCredentials(
+                openAI: APIKeyManager.shared.getAPIKey(forProvider: AIProvider.openAI.rawValue),
+                anthropic: APIKeyManager.shared.getAPIKey(forProvider: AIProvider.anthropic.rawValue)
+            ),
+            selectedProvider: configuration.mode?.selectedAIProvider ?? configuration.provider?.rawValue,
+            selectedModel: configuration.mode?.selectedAIModel ?? configuration.modelName,
+            promptId: prompt.id
+        )
+    }
+
     private func waitForRateLimit() async throws {
         if let lastRequest = lastRequestTime {
             let timeSinceLastRequest = Date().timeIntervalSince(lastRequest)
