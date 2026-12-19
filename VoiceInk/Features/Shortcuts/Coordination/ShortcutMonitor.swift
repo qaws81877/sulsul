@@ -32,6 +32,9 @@ final class ShortcutMonitor {
     private var onStandaloneModifierChord: ((ShortcutAction) -> Void)?
     private var eventTap: CFMachPort?
     private var eventTapRunLoopSource: CFRunLoopSource?
+    /// Read by the event tap on every event, so it must never query the session itself.
+    private var sessionAllowsShortcuts = false
+    private var sessionObservers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
     private let logger = Logger(subsystem: AppIdentity.loggerSubsystem, category: "ShortcutMonitor")
 
     private static let shortcutInterruptionWindow: TimeInterval = 1.0
@@ -67,6 +70,7 @@ final class ShortcutMonitor {
         self.onShortcutInterrupted = onShortcutInterrupted
         self.onStandaloneModifierChord = onStandaloneModifierChord
 
+        observeSessionChanges()
         return installEventTap()
     }
 
@@ -84,6 +88,11 @@ final class ShortcutMonitor {
             CFMachPortInvalidate(eventTap)
             self.eventTap = nil
         }
+
+        for observer in sessionObservers {
+            observer.center.removeObserver(observer.token)
+        }
+        sessionObservers = []
 
         shortcuts = [:]
         pressedKeyCodes = []
@@ -105,6 +114,9 @@ final class ShortcutMonitor {
             let monitor = Unmanaged<ShortcutMonitor>.fromOpaque(userInfo).takeUnretainedValue()
 
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                monitor.logger.error(
+                    "Shortcut event tap disabled by \(type == .tapDisabledByTimeout ? "timeout" : "user input", privacy: .public); re-enabling"
+                )
                 monitor.resetPressedShortcutsAfterTapInterruption()
                 if let eventTap = monitor.eventTap {
                     CGEvent.tapEnable(tap: eventTap, enable: true)
@@ -143,8 +155,37 @@ final class ShortcutMonitor {
         return true
     }
 
+    private func observeSessionChanges() {
+        sessionAllowsShortcuts = UserSessionInputPolicy.allowsShortcutHandling
+
+        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        let distributedCenter: NotificationCenter = DistributedNotificationCenter.default()
+        let changes: [(NotificationCenter, Notification.Name, UserSessionInputPolicy.SessionChange)] = [
+            (distributedCenter, Notification.Name("com.apple.screenIsLocked"), .screenLocked),
+            (distributedCenter, Notification.Name("com.apple.screenIsUnlocked"), .screenUnlocked),
+            (workspaceCenter, NSWorkspace.sessionDidResignActiveNotification, .sessionResignedActive),
+            (workspaceCenter, NSWorkspace.sessionDidBecomeActiveNotification, .sessionBecameActive),
+            (workspaceCenter, NSWorkspace.didWakeNotification, .systemWoke),
+        ]
+        sessionObservers = changes.map { center, name, change in
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.applySessionChange(change)
+            }
+            return (center, token)
+        }
+    }
+
+    private func applySessionChange(_ change: UserSessionInputPolicy.SessionChange) {
+        sessionAllowsShortcuts = UserSessionInputPolicy.allowsShortcutHandling(after: change) {
+            UserSessionInputPolicy.allowsShortcutHandling
+        }
+        if !sessionAllowsShortcuts {
+            clearPressedShortcutState()
+        }
+    }
+
     private func handleCGEvent(type: CGEventType, event: CGEvent) -> Bool {
-        guard UserSessionInputPolicy.allowsShortcutHandling else {
+        guard sessionAllowsShortcuts else {
             clearPressedShortcutState()
             return false
         }
