@@ -404,11 +404,12 @@ enum KoreanCleanupClient {
                     as? [String: Any]
                 let errorType = error?["type"] as? String ?? error?["code"] as? String ?? "unknown"
                 let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-                // Auth errors can echo part of the key, so only their type is logged.
+                // Auth errors can echo part of the key, so their message is dropped; other messages
+                // can echo the request, so they stay private.
                 let errorMessage =
                     [401, 403].contains(status) ? "" : String((error?["message"] as? String ?? "").prefix(200))
                 logger.error(
-                    "Cleanup HTTP failure status=\(status, privacy: .public) type=\(errorType, privacy: .public) message=\(errorMessage, privacy: .public)"
+                    "Cleanup HTTP failure status=\(status, privacy: .public) type=\(errorType, privacy: .public) message=\(errorMessage, privacy: .private)"
                 )
                 return .failure(.requestFailed)
             }
