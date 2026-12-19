@@ -58,12 +58,14 @@ class CursorPaster {
                 result: .commandNotPosted, autoLearnGeneration: nil, settledSubmitKey: Task { .none })
         }
 
+        DictationLatency.mark("clipboardPublished")
         await wait(prePasteDelay)
 
         let isAutoLearnEnabled = AutoLearnSettings.isEnabled
         let targetProcessID = isAutoLearnEnabled ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil
         let pasteKeyAttemptedAt = PasteClipboardSession.now()
         let pasteResult = await postPasteCommand()
+        DictationLatency.mark("pasteKeysPosted")
         clipboard.pasteKeyFinished(posted: pasteResult.didPostPasteCommand, attemptedAt: pasteKeyAttemptedAt)
         // Restore and the mode's submit key both wait for the destination's read to settle.
         let settledSubmitKey = Task { @MainActor in
